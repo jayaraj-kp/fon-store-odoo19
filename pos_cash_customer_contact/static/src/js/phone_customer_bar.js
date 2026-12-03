@@ -238,12 +238,14 @@ export class PhoneCustomerBar extends Component {
     }
 
     // ── Server-side search ──
-    // In Odoo 18/19 the POS does NOT preload all customers into
-    // pos.models["res.partner"], so searching only the local store finds
-    // nothing. We query the database, then load the matches into the POS store.
+    // Odoo 18/19 POS does not preload every customer, so we query the DB.
+    // Suggestions are plain rows from the server (always displayable);
+    // the record is loaded into the POS store only when it is selected.
     async _searchPartners(query) {
         const q = (query || "").trim();
+        console.log("🔎 [PCB] _searchPartners called with:", q);
         if (q.length < MIN_CHARS) return [];
+
         const digits = q.replace(/\D/g, "");
         const domain = [
             "|", "|", "|",
@@ -253,29 +255,37 @@ export class PhoneCustomerBar extends Component {
             ["email", "ilike", q],
         ];
         if (digits.length >= MIN_CHARS && digits !== q) {
-            // allow "96056 24361" style searches too
             domain.unshift("|");
             domain.push(["phone", "ilike", digits]);
         }
-        const ids = await this.orm.search("res.partner", domain, { limit: 8 });
-        const live = ids.filter((id) => !this._deletedPartnerIds.has(id));
-        if (!live.length) return [];
 
-        // Load any partner not yet in the POS store
-        const missing = live.filter(
-            (id) => !this.pos.models["res.partner"].some((p) => p.id === id)
+        const rows = await this.orm.searchRead(
+            "res.partner",
+            domain,
+            ["id", "name", "phone", "mobile", "email"],
+            { limit: 8 }
         );
-        if (missing.length) {
+        console.log("🔎 [PCB] rows from server:", rows);
+        return rows.filter((r) => !this._deletedPartnerIds.has(r.id));
+    }
+
+    // Make sure the partner exists in the POS store and return that record
+    async _loadPartnerInPos(partnerId) {
+        let rec = this.pos.models["res.partner"].find((p) => p.id === partnerId);
+        if (rec) return rec;
+        try {
             await this.pos.data.searchRead(
                 "res.partner",
-                [["id", "in", missing]],
+                [["id", "=", partnerId]],
                 [],
                 { load: false }
             );
+        } catch (e) {
+            console.error("❌ [PCB] pos.data.searchRead failed:", e);
         }
-        return live
-            .map((id) => this.pos.models["res.partner"].find((p) => p.id === id))
-            .filter(Boolean);
+        rec = this.pos.models["res.partner"].find((p) => p.id === partnerId);
+        console.log("🔎 [PCB] partner in POS store after load:", rec);
+        return rec;
     }
 
     _scheduleSearch(query) {
@@ -292,19 +302,21 @@ export class PhoneCustomerBar extends Component {
                 this.state.suggestions = results;
                 this.state.activeIndex = -1;
 
-                // Exact phone match → auto select
+                // Exact 10-digit phone match -> auto select
                 const digits = query.replace(/\D/g, "");
-                const exact = results.find(
-                    (p) => digits.length === 10 && (p.phone || "").replace(/\D/g, "").endsWith(digits)
-                );
-                if (exact) {
-                    this.pos.getOrder().setPartner(exact);
-                    this.state.found = true;
-                    this.state.selectedName = exact.name;
-                    this.state.showDropdown = false;
+                if (digits.length === 10) {
+                    const exact = results.find(
+                        (p) => (p.phone || p.mobile || "").replace(/\D/g, "").endsWith(digits)
+                    );
+                    if (exact) {
+                        await this.onSelectSuggestion(null, exact);
+                    }
                 }
             } catch (e) {
-                console.error("Customer search failed:", e);
+                console.error("❌ [PCB] Customer search failed:", e);
+                this.notification.add("Customer search failed: " + (e.message || e), {
+                    type: "danger",
+                });
             }
         }, 250);
     }
@@ -384,7 +396,7 @@ export class PhoneCustomerBar extends Component {
     }
 
     async onSelectSuggestion(ev, partner) {
-        // ── Verify the partner still exists in the DB (not deleted from backend) ──
+        // Make sure the partner is still active in the DB and load it into POS
         const dbCheck = await this.orm.searchRead(
             "res.partner",
             [["id", "=", partner.id], ["active", "=", true]],
@@ -393,11 +405,7 @@ export class PhoneCustomerBar extends Component {
         );
 
         if (!dbCheck.length) {
-            // Partner was deleted from backend — mark as deleted so it is filtered
-            // out of future suggestions. We do NOT call .splice() because
-            // pos.models["res.partner"] is an OWL reactive store, not a plain Array.
             this._deletedPartnerIds.add(partner.id);
-            // Refresh suggestions without the stale record
             this.state.suggestions = this.state.suggestions.filter((p) => p.id !== partner.id);
             this.notification.add(
                 `Customer "${partner.name}" no longer exists. Please create a new one.`,
@@ -406,9 +414,18 @@ export class PhoneCustomerBar extends Component {
             return;
         }
 
-        this.pos.getOrder().setPartner(partner);
-        this.state.query = partner.phone || partner.name;
-        this.state.selectedName = partner.name;
+        const posPartner = await this._loadPartnerInPos(partner.id);
+        if (!posPartner) {
+            this.notification.add(
+                `Could not load customer "${partner.name}" into the POS.`,
+                { type: "danger", sticky: false }
+            );
+            return;
+        }
+
+        this.pos.getOrder().setPartner(posPartner);
+        this.state.query = posPartner.phone || posPartner.mobile || posPartner.name;
+        this.state.selectedName = posPartner.name;
         this.state.found = true;
         this.state.showDropdown = false;
         this.state.suggestions = [];
@@ -622,4 +639,4 @@ patch(ProductScreen, {
     },
 });
 
-console.log("✅ phone_customer_bar.js module loaded successfully - Alt+C and Ctrl+S shortcuts enabled");
+console.log("✅ [PCB] phone_customer_bar.js v3 (server-side search) loaded");

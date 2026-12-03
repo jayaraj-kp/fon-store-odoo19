@@ -15,7 +15,7 @@
 # }
 {
     "name": "POS Cash Customer Contact",
-    "version": "2.0",
+    "version": "19.0",
     "depends": ["point_of_sale", "partner_gender"],
     "data": ["views/res_partner_views.xml"],
     "assets": {
