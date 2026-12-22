@@ -13,8 +13,10 @@ class PosEnquiryCategory(models.Model):
     sequence = fields.Integer(default=10)
     # Archive old categories instead of deleting them.
     active = fields.Boolean(default=True)
+    # Ticked on "Others": the cashier must then type what it is.
+    is_other = fields.Boolean(string="Ask to Specify")
 
     @api.model
     def _load_pos_data_fields(self, config):
         # Only send the fields the popup actually uses.
-        return ["id", "name", "sequence"]
+        return ["id", "name", "sequence", "is_other"]

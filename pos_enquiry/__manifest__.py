@@ -1,7 +1,7 @@
 # Manifest: tells Odoo what the module is, what it depends on and which files to load.
 {
     "name": "POS Enquiry",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "summary": "Record customer enquiries from the POS register",
     "category": "Sales/Point of Sale",
     "author": "Your Company",

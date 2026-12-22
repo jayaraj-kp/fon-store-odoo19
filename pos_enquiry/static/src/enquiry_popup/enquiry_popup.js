@@ -20,6 +20,8 @@ export class EnquiryPopup extends Component {
             productName: "",
             productCategoryId: "",
             enquiryCategoryId: "",
+            otherCategory: "",
+            showSuggestions: false,
             description: "",
             saving: false,
         });
@@ -44,10 +46,49 @@ export class EnquiryPopup extends Component {
         );
     }
 
+    // Up to 8 POS products whose name contains every typed word.
+    get productSuggestions() {
+        const words = this.state.productName.toLowerCase().split(/\s+/).filter(Boolean);
+        if (!this.state.showSuggestions || !words.length) {
+            return [];
+        }
+        return this.pos.models["product.template"]
+            .filter((p) => words.every((word) => p.name.toLowerCase().includes(word)))
+            .slice(0, 8);
+    }
+
+    onProductInput() {
+        this.state.showSuggestions = true;
+    }
+
+    hideSuggestions() {
+        this.state.showSuggestions = false;
+    }
+
+    // Picking a suggestion fills the name and, if it has one, the category.
+    selectProduct(product) {
+        this.state.productName = product.name;
+        this.state.productCategoryId = product.categ_id ? String(product.categ_id.id) : "";
+        this.hideSuggestions();
+    }
+
+    // True when the chosen enquiry category needs extra text ("Others").
+    get isOther() {
+        const id = Number(this.state.enquiryCategoryId);
+        return Boolean(this.enquiryCategories.find((c) => c.id === id)?.is_other);
+    }
+
     // Confirm stays disabled until the required fields are filled.
     get canConfirm() {
         const { customerNumber, productName, enquiryCategoryId, saving } = this.state;
-        return Boolean(customerNumber.trim() && productName.trim() && enquiryCategoryId && !saving);
+        const otherMissing = this.isOther && !this.state.otherCategory.trim();
+        return Boolean(
+            customerNumber.trim() &&
+                productName.trim() &&
+                enquiryCategoryId &&
+                !otherMissing &&
+                !saving
+        );
     }
 
     async confirm() {
@@ -64,6 +105,7 @@ export class EnquiryPopup extends Component {
                         // Dropdown values are text; the server needs numbers.
                         product_category_id: Number(this.state.productCategoryId) || false,
                         enquiry_category_id: Number(this.state.enquiryCategoryId),
+                        other_category: this.isOther ? this.state.otherCategory.trim() : false,
                         description: this.state.description.trim(),
                         config_id: this.pos.config.id,
                     },

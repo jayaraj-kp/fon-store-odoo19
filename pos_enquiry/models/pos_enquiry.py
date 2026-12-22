@@ -1,5 +1,8 @@
 # The enquiry record itself: one row per customer request.
+import re
+
 from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class PosEnquiry(models.Model):
@@ -18,6 +21,18 @@ class PosEnquiry(models.Model):
         required=True, ondelete="restrict",
     )
     description = fields.Text()
+    # Text typed when the enquiry category is "Others".
+    is_other = fields.Boolean(related="enquiry_category_id.is_other")
+    other_category = fields.Char(string="Other (specify)")
+    # Customer found from the phone number; can also be set by hand.
+    partner_id = fields.Many2one(
+        "res.partner", string="Customer",
+        compute="_compute_partner_id", store=True, readonly=False,
+    )
+    # The tags shown on that customer's contact form.
+    partner_tag_ids = fields.Many2many(
+        related="partner_id.category_id", string="Customer Tags",
+    )
     state = fields.Selection(
         [("new", "New"), ("done", "Done")], default="new", required=True,
     )
@@ -30,6 +45,31 @@ class PosEnquiry(models.Model):
         "res.company", default=lambda self: self.env.company,
         required=True, readonly=True,
     )
+
+    @api.depends("customer_number")
+    def _compute_partner_id(self):
+        """Match the customer on the last 10 digits, ignoring spaces and +91."""
+        for enquiry in self:
+            digits = re.sub(r"\D", "", enquiry.customer_number or "")[-10:]
+            match = self.env["res.partner"]
+            # Too few digits would match the wrong person.
+            if len(digits) == 10:
+                # "%9%8%7..." finds the digits even with spaces or dashes between them.
+                candidates = match.search([
+                    ("phone", "=like", "%" + "%".join(digits) + "%"),
+                    ("company_id", "in", [False, enquiry.company_id.id]),
+                ], order="id")
+                # The search above is loose, so confirm each result exactly.
+                match = candidates.filtered(
+                    lambda c: re.sub(r"\D", "", c.phone)[-10:] == digits
+                )[:1]
+            enquiry.partner_id = match
+
+    @api.constrains("enquiry_category_id", "other_category")
+    def _check_other_category(self):
+        for enquiry in self:
+            if enquiry.is_other and not (enquiry.other_category or "").strip():
+                raise ValidationError(_("Please specify the enquiry category."))
 
     @api.model_create_multi
     def create(self, vals_list):

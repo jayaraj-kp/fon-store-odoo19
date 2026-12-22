@@ -8,18 +8,31 @@
                 <input type="tel" name="customer_number" class="form-control form-control-lg"
                        t-model="state.customerNumber"/>
             </div>
-            <div class="mb-3">
+            <div class="mb-3 position-relative">
                 <label class="form-label">Product Name *</label>
                 <input type="text" name="product_name" class="form-control form-control-lg"
-                       t-model="state.productName"/>
+                       autocomplete="off" t-model="state.productName"
+                       t-on-input="onProductInput" t-on-blur="hideSuggestions"/>
+                <!-- Suggestion list. mousedown.prevent keeps the input focused,
+                     so the list is not hidden before the click is handled. -->
+                <div t-if="productSuggestions.length"
+                     class="enquiry-suggestions list-group position-absolute w-100 shadow z-3 overflow-auto"
+                     style="max-height: 250px;">
+                    <button type="button" t-foreach="productSuggestions" t-as="product" t-key="product.id"
+                            class="list-group-item list-group-item-action"
+                            t-on-mousedown.prevent="() => this.selectProduct(product)"
+                            t-esc="product.name"/>
+                </div>
             </div>
             <div class="mb-3">
                 <label class="form-label">Product Category</label>
                 <select name="product_category" class="form-select form-select-lg"
                         t-model="state.productCategoryId">
                     <option value="">Select...</option>
+                    <!-- t-att-selected makes the dropdown show a category set by code. -->
                     <option t-foreach="productCategories" t-as="category" t-key="category.id"
-                            t-att-value="category.id" t-esc="category.name"/>
+                            t-att-value="category.id" t-esc="category.name"
+                            t-att-selected="state.productCategoryId == category.id"/>
                 </select>
             </div>
             <div class="mb-3">
@@ -30,6 +43,11 @@
                     <option t-foreach="enquiryCategories" t-as="category" t-key="category.id"
                             t-att-value="category.id" t-esc="category.name"/>
                 </select>
+            </div>
+            <div t-if="isOther" class="mb-3">
+                <label class="form-label">Please specify *</label>
+                <input type="text" name="other_category" class="form-control form-control-lg"
+                       t-model="state.otherCategory"/>
             </div>
             <div>
                 <label class="form-label">Description</label>
