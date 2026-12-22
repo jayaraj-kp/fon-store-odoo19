@@ -23,11 +23,31 @@ export class EnquiryPopup extends Component {
             otherCategory: "",
             showSuggestions: false,
             tagSearch: "",
-            tagIds: [],
+            // The shop's own tag is already selected when the popup opens.
+            tagIds: this.getShopTagIds(),
             showTags: false,
             description: "",
             saving: false,
         });
+    }
+
+    // Tags matching the POS name, e.g. POS "CHELARI" selects
+    // "CUSTOMERS / MALAPPURAM / MLP South / CHELARI".
+    getShopTagIds() {
+        // Upper case, punctuation turned into spaces: "Fon-Store chelari" -> " FON STORE CHELARI "
+        const clean = (text) => ` ${text.toUpperCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()} `;
+        const shop = clean(this.pos.config.name);
+        const tags = this.pos.models["res.partner.category"].getAll();
+        return tags
+            .filter((tag) => {
+                // Skip parent tags: only the last level names a shop.
+                const isParent = tags.some((other) =>
+                    other.display_name.startsWith(`${tag.display_name} / `)
+                );
+                const lastPart = clean(tag.display_name.split(" / ").pop());
+                return !isParent && lastPart.trim() && shop.includes(lastPart);
+            })
+            .map((tag) => tag.id);
     }
 
     // Records already downloaded when the POS opened.
