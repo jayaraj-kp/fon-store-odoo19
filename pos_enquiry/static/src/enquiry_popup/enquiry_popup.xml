@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Layout of the popup. t-model links each input to a value in the JS state. -->
+<templates xml:space="preserve">
+    <t t-name="pos_enquiry.EnquiryPopup">
+        <Dialog title.translate="New Enquiry" size="'md'">
+            <div class="mb-3">
+                <label class="form-label">Customer Number *</label>
+                <input type="tel" name="customer_number" class="form-control form-control-lg"
+                       t-model="state.customerNumber"/>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Product Name *</label>
+                <input type="text" name="product_name" class="form-control form-control-lg"
+                       t-model="state.productName"/>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Product Category</label>
+                <select name="product_category" class="form-select form-select-lg"
+                        t-model="state.productCategoryId">
+                    <option value="">Select...</option>
+                    <option t-foreach="productCategories" t-as="category" t-key="category.id"
+                            t-att-value="category.id" t-esc="category.name"/>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Enquiry Category *</label>
+                <select name="enquiry_category" class="form-select form-select-lg"
+                        t-model="state.enquiryCategoryId">
+                    <option value="">Select...</option>
+                    <option t-foreach="enquiryCategories" t-as="category" t-key="category.id"
+                            t-att-value="category.id" t-esc="category.name"/>
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Description</label>
+                <textarea name="description" rows="3" class="form-control form-control-lg"
+                          t-model="state.description"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary btn-lg enquiry-confirm"
+                        t-att-disabled="!canConfirm" t-on-click="confirm">Confirm</button>
+                <button class="btn btn-secondary btn-lg" t-on-click="props.close">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

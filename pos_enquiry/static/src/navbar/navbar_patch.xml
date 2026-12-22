@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Inserts the Enquiry button directly after the Register button. -->
+<templates xml:space="preserve">
+    <t t-name="pos_enquiry.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('register-label')]" position="after">
+            <button class="enquiry-button btn btn-lg btn-light lh-lg" t-on-click="() => this.onClickEnquiry()">
+                <span t-if="!ui.isSmall">Enquiry</span>
+                <i t-else="" class="fa fa-fw fa-question-circle"/>
+            </button>
+        </xpath>
+    </t>
+</templates>

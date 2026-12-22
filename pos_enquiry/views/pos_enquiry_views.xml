@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backend screens: list, form, search, actions and menus. -->
+<odoo>
+    <!-- All enquiries in a table -->
+    <record id="pos_enquiry_view_list" model="ir.ui.view">
+        <field name="name">pos.enquiry.list</field>
+        <field name="model">pos.enquiry</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="create_date" string="Date"/>
+                <field name="customer_number"/>
+                <field name="product_name"/>
+                <field name="product_category_id"/>
+                <field name="enquiry_category_id"/>
+                <field name="user_id"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'new'"
+                       decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- One enquiry in detail -->
+    <record id="pos_enquiry_view_form" model="ir.ui.view">
+        <field name="name">pos.enquiry.form</field>
+        <field name="model">pos.enquiry</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_done" type="object" string="Mark Done"
+                            class="btn-primary" invisible="state == 'done'"/>
+                    <button name="action_reopen" type="object" string="Reopen"
+                            invisible="state == 'new'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="customer_number"/>
+                            <field name="product_name"/>
+                            <field name="product_category_id"/>
+                            <field name="enquiry_category_id"/>
+                        </group>
+                        <group>
+                            <field name="create_date" string="Date"/>
+                            <field name="user_id"/>
+                            <field name="config_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <field name="description" placeholder="Details of the enquiry"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search box, filters and grouping -->
+    <record id="pos_enquiry_view_search" model="ir.ui.view">
+        <field name="name">pos.enquiry.search</field>
+        <field name="model">pos.enquiry</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="customer_number"/>
+                <field name="product_name"/>
+                <field name="product_category_id"/>
+                <field name="enquiry_category_id"/>
+                <filter name="new" string="New" domain="[('state', '=', 'new')]"/>
+                <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
+                <group>
+                    <filter name="group_enquiry_category" string="Enquiry Category"
+                            context="{'group_by': 'enquiry_category_id'}"/>
+                    <filter name="group_product_category" string="Product Category"
+                            context="{'group_by': 'product_category_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- What opens when a menu is clicked -->
+    <record id="pos_enquiry_action" model="ir.actions.act_window">
+        <field name="name">Enquiries</field>
+        <field name="res_model">pos.enquiry</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="pos_enquiry_category_action" model="ir.actions.act_window">
+        <field name="name">Enquiry Categories</field>
+        <field name="res_model">pos.enquiry.category</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <!-- Editable list: add or rename categories directly in the table -->
+    <record id="pos_enquiry_category_view_list" model="ir.ui.view">
+        <field name="name">pos.enquiry.category.list</field>
+        <field name="model">pos.enquiry.category</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Sequence 15 places this right after "Products" (10) -->
+    <menuitem id="menu_pos_enquiry" name="Enquiries"
+              parent="point_of_sale.menu_point_root"
+              action="pos_enquiry_action" sequence="15"/>
+
+    <menuitem id="menu_pos_enquiry_category" name="Enquiry Categories"
+              parent="point_of_sale.menu_point_config_product"
+              action="pos_enquiry_category_action" sequence="50"/>
+</odoo>
