@@ -22,6 +22,9 @@ export class EnquiryPopup extends Component {
             enquiryCategoryId: "",
             otherCategory: "",
             showSuggestions: false,
+            tagSearch: "",
+            tagIds: [],
+            showTags: false,
             description: "",
             saving: false,
         });
@@ -78,6 +81,46 @@ export class EnquiryPopup extends Component {
         return Boolean(this.enquiryCategories.find((c) => c.id === id)?.is_other);
     }
 
+    // Tags already picked, shown as chips.
+    get selectedTags() {
+        return this.pos.models["res.partner.category"]
+            .getAll()
+            .filter((tag) => this.state.tagIds.includes(tag.id));
+    }
+
+    // Tags not yet picked that contain the typed text (first 20).
+    get tagSuggestions() {
+        if (!this.state.showTags) {
+            return [];
+        }
+        const search = this.state.tagSearch.trim().toLowerCase();
+        return this.pos.models["res.partner.category"]
+            .filter(
+                (tag) =>
+                    !this.state.tagIds.includes(tag.id) &&
+                    tag.display_name.toLowerCase().includes(search)
+            )
+            .slice(0, 20);
+    }
+
+    showTagList() {
+        this.state.showTags = true;
+    }
+
+    hideTagList() {
+        this.state.showTags = false;
+    }
+
+    addTag(tag) {
+        this.state.tagIds.push(tag.id);
+        this.state.tagSearch = "";
+        this.hideTagList();
+    }
+
+    removeTag(tagId) {
+        this.state.tagIds = this.state.tagIds.filter((id) => id !== tagId);
+    }
+
     // Confirm stays disabled until the required fields are filled.
     get canConfirm() {
         const { customerNumber, productName, enquiryCategoryId, saving } = this.state;
@@ -107,6 +150,8 @@ export class EnquiryPopup extends Component {
                         enquiry_category_id: Number(this.state.enquiryCategoryId),
                         other_category: this.isOther ? this.state.otherCategory.trim() : false,
                         description: this.state.description.trim(),
+                        // [6, 0, ids] means "set exactly these tags".
+                        tag_ids: [[6, 0, [...this.state.tagIds]]],
                         config_id: this.pos.config.id,
                     },
                 ],

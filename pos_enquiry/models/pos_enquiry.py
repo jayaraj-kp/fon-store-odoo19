@@ -1,7 +1,7 @@
 # The enquiry record itself: one row per customer request.
 import re
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import ValidationError
 
 
@@ -29,9 +29,12 @@ class PosEnquiry(models.Model):
         "res.partner", string="Customer",
         compute="_compute_partner_id", store=True, readonly=False,
     )
-    # The tags shown on that customer's contact form.
-    partner_tag_ids = fields.Many2many(
-        related="partner_id.category_id", string="Customer Tags",
+    # Tags chosen for this enquiry (same tag list as on contacts).
+    tag_ids = fields.Many2many("res.partner.category", string="Add Tags")
+    # What the list shows: the customer's own tags plus the chosen ones.
+    customer_tag_ids = fields.Many2many(
+        "res.partner.category", string="Customer Tags",
+        compute="_compute_customer_tag_ids",
     )
     state = fields.Selection(
         [("new", "New"), ("done", "Done")], default="new", required=True,
@@ -45,6 +48,24 @@ class PosEnquiry(models.Model):
         "res.company", default=lambda self: self.env.company,
         required=True, readonly=True,
     )
+
+    @api.depends("tag_ids", "partner_id.category_id")
+    def _compute_customer_tag_ids(self):
+        for enquiry in self:
+            enquiry.customer_tag_ids = enquiry.partner_id.category_id | enquiry.tag_ids
+
+    def _add_tags_to_customer(self):
+        """Copy the chosen tags to the matched contact. Never removes a tag.
+
+        sudo() is needed because cashiers often cannot edit contacts.
+        It is limited to adding these tags.
+        """
+        for enquiry in self:
+            missing = enquiry.tag_ids - enquiry.partner_id.category_id
+            if enquiry.partner_id and missing:
+                enquiry.partner_id.sudo().write(
+                    {"category_id": [Command.link(tag.id) for tag in missing]}
+                )
 
     @api.depends("customer_number")
     def _compute_partner_id(self):
@@ -80,7 +101,16 @@ class PosEnquiry(models.Model):
                 vals["company_id"] = config.company_id.id
             if vals.get("name", "New") == "New":
                 vals["name"] = self.env["ir.sequence"].next_by_code("pos.enquiry") or _("New")
-        return super().create(vals_list)
+        enquiries = super().create(vals_list)
+        enquiries._add_tags_to_customer()
+        return enquiries
+
+    def write(self, vals):
+        result = super().write(vals)
+        # Also covers tags or a customer set later from the backend form.
+        if {"tag_ids", "partner_id", "customer_number"} & vals.keys():
+            self._add_tags_to_customer()
+        return result
 
     # Buttons on the backend form.
     def action_done(self):

@@ -11,7 +11,7 @@
                 <field name="create_date" string="Date"/>
                 <field name="customer_number"/>
                 <field name="partner_id"/>
-                <field name="partner_tag_ids" widget="many2many_tags"
+                <field name="customer_tag_ids" widget="many2many_tags"
                        options="{'color_field': 'color'}"/>
                 <field name="product_name"/>
                 <field name="product_category_id"/>
@@ -44,8 +44,10 @@
                         <group>
                             <field name="customer_number"/>
                             <field name="partner_id"/>
-                            <field name="partner_tag_ids" widget="many2many_tags"
+                            <field name="customer_tag_ids" widget="many2many_tags"
                                    options="{'color_field': 'color'}"/>
+                            <field name="tag_ids" widget="many2many_tags"
+                                   options="{'color_field': 'color', 'no_create': True}"/>
                             <field name="product_name"/>
                             <field name="product_category_id"/>
                             <field name="enquiry_category_id"/>

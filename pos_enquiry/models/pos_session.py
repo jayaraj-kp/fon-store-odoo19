@@ -1,4 +1,4 @@
-# Adds the enquiry categories to the data loaded when the POS opens.
+# Adds enquiry categories and customer tags to the data loaded when the POS opens.
 # Product categories (product.category) are already loaded by point_of_sale.
 from odoo import api, models
 
@@ -8,4 +8,7 @@ class PosSession(models.Model):
 
     @api.model
     def _load_pos_data_models(self, config):
-        return super()._load_pos_data_models(config) + ["pos.enquiry.category"]
+        return super()._load_pos_data_models(config) + [
+            "pos.enquiry.category",
+            "res.partner.category",
+        ]

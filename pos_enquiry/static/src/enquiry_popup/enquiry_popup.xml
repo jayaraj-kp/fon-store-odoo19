@@ -9,6 +9,28 @@
                        t-model="state.customerNumber"/>
             </div>
             <div class="mb-3 position-relative">
+                <label class="form-label">Customer Tags</label>
+                <div t-if="selectedTags.length" class="d-flex flex-wrap gap-1 mb-2">
+                    <span t-foreach="selectedTags" t-as="tag" t-key="tag.id"
+                          class="enquiry-tag badge rounded-pill text-bg-primary fs-6">
+                        <t t-esc="tag.display_name"/>
+                        <i class="fa fa-times ms-2" role="button" t-on-click="() => this.removeTag(tag.id)"/>
+                    </span>
+                </div>
+                <input type="text" name="tag_search" class="form-control form-control-lg"
+                       autocomplete="off" placeholder="Search tags..." t-model="state.tagSearch"
+                       t-on-focus="showTagList" t-on-click="showTagList"
+                       t-on-input="showTagList" t-on-blur="hideTagList"/>
+                <div t-if="tagSuggestions.length"
+                     class="enquiry-tag-list list-group position-absolute w-100 shadow z-3 overflow-auto"
+                     style="max-height: 200px;">
+                    <button type="button" t-foreach="tagSuggestions" t-as="tag" t-key="tag.id"
+                            class="list-group-item list-group-item-action"
+                            t-on-mousedown.prevent="() => this.addTag(tag)"
+                            t-esc="tag.display_name"/>
+                </div>
+            </div>
+            <div class="mb-3 position-relative">
                 <label class="form-label">Product Name *</label>
                 <input type="text" name="product_name" class="form-control form-control-lg"
                        autocomplete="off" t-model="state.productName"
