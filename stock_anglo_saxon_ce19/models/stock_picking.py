@@ -202,6 +202,7 @@ class StockPicking(models.Model):
         company = picking.company_id
         currency = company.currency_id
         analytic = picking._get_analytic_from_picking()
+        partner = picking.partner_id.commercial_partner_id
         line_vals = []
 
         for move in picking.move_ids.filtered(
@@ -255,6 +256,7 @@ class StockPicking(models.Model):
                 'product_id': product.id,
                 'product_uom_id': product.uom_id.id,
                 'quantity': qty,
+                'partner_id': partner.id,
             }
             if analytic:
                 common['analytic_distribution'] = {str(analytic.id): 100.0}
@@ -285,6 +287,7 @@ class StockPicking(models.Model):
         entry = Move.sudo().create({
             'move_type': 'entry',
             'journal_id': journal.id,
+            'partner_id': partner.id,
             'date': fields.Date.context_today(picking, picking.date_done),
             'ref': _('%(label)s: %(picking)s') % {
                 'label': cfg['ref'], 'picking': picking.name,
@@ -321,8 +324,12 @@ class StockPicking(models.Model):
         Fallbacks: stock_move.price_unit, then product.standard_price.
         """
         po_line = getattr(stock_move, 'purchase_line_id', False)
-        if po_line and po_line.price_unit > 0:
-            return po_line.price_unit
+        if po_line and po_line.price_subtotal > 0 and po_line.product_uom_qty:
+            # untaxed, after discount, per product UoM, in company currency
+            unit = po_line.price_subtotal / po_line.product_uom_qty
+            return po_line.currency_id._convert(
+                unit, self.company_id.currency_id, self.company_id,
+                fields.Date.context_today(self, self.date_done), round=False)
 
         move_price = getattr(stock_move, 'price_unit', 0.0)
         if move_price and move_price > 0:

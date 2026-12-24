@@ -98,6 +98,10 @@ class PosSession(models.Model):
         for session in self:
             if session.state == 'closed':
                 session.order_ids._create_anglo_saxon_pos_valuation_entries()
+                # pickings made at session closing are linked to the session only
+                for picking in session.picking_ids.filtered(
+                        lambda p: p.state == 'done'):
+                    picking._try_create_anglo_saxon_entry()
         return res
 
 # the above code is added for sales return and purchase return receipts/deliveries entry perfecting
